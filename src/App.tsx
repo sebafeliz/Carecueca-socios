@@ -610,7 +610,7 @@ export default function App() {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col selection:bg-indigo-600 selection:text-white">
+    <div className="min-h-screen bg-[#FAFAFA] text-slate-900 font-sans flex flex-col selection:bg-slate-900 selection:text-white">
       
       {/* Header Bar */}
       <Header
@@ -625,16 +625,15 @@ export default function App() {
         onOpenWipeModal={() => setResetNonMemberModalOpen(true)}
       />
 
-      {/* Toast Floating Feedback */}
+      {/* Toast Feedback */}
       {toastMessage && (
-        <div className="fixed bottom-4 right-4 z-50 bg-slate-900 text-white border border-slate-700 px-3.5 py-2.5 rounded-lg shadow-lg text-xs font-medium flex items-center space-x-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>{toastMessage}</span>
+        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-md text-xs font-medium">
+          {toastMessage}
         </div>
       )}
 
       {/* Main View Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-7">
         
         {activeTab === 'dashboard' && (
           <Dashboard
@@ -654,7 +653,7 @@ export default function App() {
                 periodTitle: currentPeriod?.title || 'Cuotas',
                 year: currentPeriod?.year || new Date().getFullYear(),
                 month: currentPeriod?.month || new Date().getMonth() + 1,
-                amount: m.customQuota || currentPeriod?.baseAmount || 10000,
+                amount: m.customQuota || currentPeriod?.baseAmount || 5000,
                 amountPaid: 0,
                 status: (m.memberStatus === 'Inactivo' ? 'Exento' : 'Pendiente') as PaymentStatus,
                 dueDate: currentPeriod?.dueDate || new Date().toISOString().split('T')[0],
@@ -662,7 +661,7 @@ export default function App() {
                 updatedAt: new Date().toISOString(),
               }));
               generatePDFReport(currentPeriod?.title || 'Cuotas', effectiveDues, members, INITIAL_BANK_DETAILS);
-              showToast(`Descargando PDF oficial de ${currentPeriod?.title}...`);
+              showToast(`Descargando PDF de ${currentPeriod?.title}...`);
             }}
             exportExcelCurrentPeriod={() => {
               const currentPeriod = periods.find((p) => p.id === selectedPeriodId) || periods[periods.length - 1];
@@ -674,7 +673,7 @@ export default function App() {
                 periodTitle: currentPeriod?.title || 'Cuotas',
                 year: currentPeriod?.year || new Date().getFullYear(),
                 month: currentPeriod?.month || new Date().getMonth() + 1,
-                amount: m.customQuota || currentPeriod?.baseAmount || 10000,
+                amount: m.customQuota || currentPeriod?.baseAmount || 5000,
                 amountPaid: 0,
                 status: (m.memberStatus === 'Inactivo' ? 'Exento' : 'Pendiente') as PaymentStatus,
                 dueDate: currentPeriod?.dueDate || new Date().toISOString().split('T')[0],
@@ -682,11 +681,10 @@ export default function App() {
                 updatedAt: new Date().toISOString(),
               }));
               exportToExcelOrCSV(`Carecueca_Teatro_Cuotas_${(currentPeriod?.title || 'Periodo').replace(/\s+/g, '_')}`, effectiveDues, members, 'xlsx', dues);
-              showToast(`Descargando planilla Excel de ${currentPeriod?.title}...`);
+              showToast(`Descargando Excel de ${currentPeriod?.title}...`);
             }}
             generateCurrentMonthDues={() => {
-              const currentPeriod = periods.find((p) => p.id === selectedPeriodId);
-              handleCreatePeriod(`Septiembre 2026`, 2026, 9, '2026-09-10', 10000);
+              handleCreatePeriod(`Septiembre 2026`, 2026, 9, '2026-09-10', 5000);
             }}
             navigateToTab={setActiveTab}
           />
@@ -795,20 +793,6 @@ export default function App() {
         membersCount={members.length}
         duesCount={dues.length}
       />
-
-      {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 text-slate-500 py-4 text-xs mt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex items-center space-x-2 font-medium">
-            <span className="font-bold text-slate-800">Carecueca Teatro</span>
-            <span>•</span>
-            <span>Sistema de Cuotas Mensuales</span>
-          </div>
-          <div className="text-slate-400 text-[11px]">
-            Sincronizado con Firestore
-          </div>
-        </div>
-      </footer>
 
     </div>
   );

@@ -1,28 +1,22 @@
 import React, { useState } from 'react';
-import { 
-  Users, 
-  UserPlus, 
-  Phone, 
-  Mail, 
-  X, 
-  Trash2, 
-  Edit3, 
-  CheckCircle2,
-  AlertCircle,
-  UserCheck,
+import {
+  UserPlus,
+  Phone,
+  Mail,
+  X,
+  Trash2,
+  Edit3,
   RotateCcw,
   RefreshCw,
-  Clock,
   Search,
-  MoreVertical,
   ChevronDown
 } from 'lucide-react';
 import { Member, MemberStatus, UserRole, TroupeRole, DuePayment } from '../types';
 import { formatCLP } from '../lib/exportUtils';
-import { 
-  saveFormDraft, 
-  loadFormDraft, 
-  clearFormDraft 
+import {
+  saveFormDraft,
+  loadFormDraft,
+  clearFormDraft
 } from '../lib/recoveryService';
 
 interface MembersListProps {
@@ -54,7 +48,6 @@ export function formatRUT(value: string): string {
 
 export const MembersList: React.FC<MembersListProps> = ({
   members,
-  dues = [],
   currentUserRole,
   onSaveMember,
   onDeleteMember,
@@ -64,18 +57,27 @@ export const MembersList: React.FC<MembersListProps> = ({
   onDeduplicateMembers,
   isDeduplicating = false
 }) => {
-  // Modal State
   const [memberModalOpen, setMemberModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Search & Filter
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('Todos');
-  const [showToolsMenu, setShowToolsMenu] = useState(false);
-
-  // Expandable member names: keep other details hidden until clicking on the name
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  const [memberToDelete, setMemberToDelete] = useState<Member | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [rut, setRut] = useState('');
+  const [troupeRole, setTroupeRole] = useState<TroupeRole>('Actor/Actriz');
+  const [memberStatus, setMemberStatus] = useState<MemberStatus>('Activo');
+  const [userRole, setUserRole] = useState<UserRole>('Socio');
+  const [customQuota, setCustomQuota] = useState<number>(5000);
+  const [notes, setNotes] = useState('');
+  const [hasDraft, setHasDraft] = useState(false);
 
   const handleToggleExpand = (id: string) => {
     setExpandedIds((prev) => {
@@ -89,29 +91,9 @@ export const MembersList: React.FC<MembersListProps> = ({
     });
   };
 
-  // Deletion Confirmation Dialog State
-  const [memberToDelete, setMemberToDelete] = useState<Member | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  // Form Fields
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [rut, setRut] = useState('');
-  const [troupeRole, setTroupeRole] = useState<TroupeRole>('Actor/Actriz');
-  const [memberStatus, setMemberStatus] = useState<MemberStatus>('Activo');
-  const [userRole, setUserRole] = useState<UserRole>('Socio');
-  const [customQuota, setCustomQuota] = useState<number>(10000);
-  const [notes, setNotes] = useState('');
-  const [hasDraft, setHasDraft] = useState(false);
-
   const checkDraftOnOpen = () => {
     const draft = loadFormDraft();
-    if (draft && draft.name) {
-      setHasDraft(true);
-    } else {
-      setHasDraft(false);
-    }
+    setHasDraft(Boolean(draft && draft.name));
   };
 
   const applyDraft = () => {
@@ -134,12 +116,12 @@ export const MembersList: React.FC<MembersListProps> = ({
     setEditingMember(null);
     setName('');
     setEmail('');
-    setPhone('+56 9 ');
+    setPhone('');
     setRut('');
     setTroupeRole('Actor/Actriz');
     setMemberStatus('Activo');
     setUserRole('Socio');
-    setCustomQuota(10000);
+    setCustomQuota(5000);
     setNotes('');
     checkDraftOnOpen();
     setMemberModalOpen(true);
@@ -190,7 +172,7 @@ export const MembersList: React.FC<MembersListProps> = ({
       troupeRole,
       memberStatus,
       userRole,
-      customQuota: Number(customQuota) || 10000,
+      customQuota: Number(customQuota) || 0,
       notes: notes.trim(),
       joinDate: editingMember?.joinDate || new Date().toISOString().split('T')[0],
       createdAt: editingMember?.createdAt || new Date().toISOString()
@@ -220,11 +202,10 @@ export const MembersList: React.FC<MembersListProps> = ({
     }
   };
 
-  // Filtered members by search query and status
   const filteredMembers = members.filter((m) => {
     const q = searchQuery.toLowerCase().trim();
-    const matchesSearch = !q || 
-      m.name.toLowerCase().includes(q) || 
+    const matchesSearch = !q ||
+      m.name.toLowerCase().includes(q) ||
       m.rut.toLowerCase().includes(q) ||
       m.troupeRole.toLowerCase().includes(q) ||
       m.phone.includes(q);
@@ -232,106 +213,103 @@ export const MembersList: React.FC<MembersListProps> = ({
     return matchesSearch && matchesStatus;
   });
 
-  const getStatusBadge = (status: MemberStatus) => {
+  const getStatusText = (status: MemberStatus) => {
     switch (status) {
       case 'Activo':
-        return <span className="text-emerald-700 font-semibold text-xs inline-flex items-center"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5" />Activo</span>;
+        return <span className="text-emerald-700 font-medium">Activo</span>;
       case 'Moroso':
-        return <span className="text-rose-600 font-semibold text-xs inline-flex items-center"><span className="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1.5" />Moroso</span>;
+        return <span className="text-rose-600 font-medium">Moroso</span>;
       case 'Exento':
-        return <span className="text-indigo-600 font-semibold text-xs inline-flex items-center"><span className="w-1.5 h-1.5 rounded-full bg-indigo-500 mr-1.5" />Exento</span>;
+        return <span className="text-slate-600 font-medium">Exento</span>;
       case 'Honorario':
-        return <span className="text-amber-700 font-semibold text-xs inline-flex items-center"><span className="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1.5" />Honorario</span>;
+        return <span className="text-amber-700 font-medium">Honorario</span>;
       case 'Inactivo':
-        return <span className="text-slate-400 font-medium text-xs inline-flex items-center"><span className="w-1.5 h-1.5 rounded-full bg-slate-300 mr-1.5" />Inactivo</span>;
+        return <span className="text-slate-400 font-medium">Inactivo</span>;
     }
   };
 
   return (
-    <div className="space-y-4">
-      {/* Quiet Recovery Notice (only if recoverable items exist) */}
+    <div className="space-y-5">
+      {/* Quiet Recovery Notice */}
       {recoverableCount > 0 && (
-        <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs text-amber-900">
-          <div className="flex items-center space-x-2">
-            <RotateCcw className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>Hay <strong>{recoverableCount}</strong> socio(s) en papelera/bóveda recuperables.</span>
+        <div className="bg-amber-50/60 border border-amber-200/80 rounded-lg px-3.5 py-2 flex items-center justify-between text-xs text-amber-900">
+          <div className="flex items-center gap-2">
+            <RotateCcw className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>{recoverableCount} socio(s) recuperable(s)</span>
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center gap-3">
             {onQuickRestoreAll && (
               <button
+                type="button"
                 onClick={onQuickRestoreAll}
-                className="font-bold text-emerald-700 hover:text-emerald-800 underline cursor-pointer"
+                className="font-semibold text-emerald-700 hover:underline cursor-pointer"
               >
-                Restaurar todos
+                Restaurar
               </button>
             )}
             <button
+              type="button"
               onClick={openRecoveryModal}
               className="text-slate-600 hover:text-slate-900 underline cursor-pointer"
             >
-              Ver detalles
+              Ver
             </button>
           </div>
         </div>
       )}
 
-      {/* Main Header & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <span>Padrón de Socios</span>
-            <span className="text-xs font-semibold px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md tabular-nums">
-              {members.length}
-            </span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">Integrantes oficiales de Carecueca Teatro</p>
+      {/* Header */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-baseline gap-2.5">
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Socios</h1>
+          <span className="text-xs text-slate-400 tabular-nums">{members.length}</span>
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Deduplicate Button */}
           {onDeduplicateMembers && (
             <button
+              type="button"
               onClick={onDeduplicateMembers}
               disabled={isDeduplicating}
-              className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors cursor-pointer flex items-center space-x-1.5 disabled:opacity-50"
-              title="Detectar y eliminar socios duplicados automáticamente"
+              className="px-2.5 py-2 text-xs font-medium text-slate-500 hover:text-slate-900 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+              title="Depurar socios repetidos"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isDeduplicating ? 'animate-spin text-amber-600' : 'text-slate-400'}`} />
-              <span className="hidden md:inline">{isDeduplicating ? 'Depurando...' : 'Depurar Duplicados'}</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isDeduplicating ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{isDeduplicating ? 'Depurando...' : 'Depurar'}</span>
             </button>
           )}
 
-          {/* Add Member CTA */}
           <button
+            type="button"
             onClick={openAddModal}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer flex items-center space-x-1.5 shadow-xs"
+            className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <UserPlus className="w-3.5 h-3.5" />
-            <span>Nuevo Socio</span>
+            <span>Nuevo socio</span>
           </button>
         </div>
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="relative w-full sm:w-72">
+      {/* Inline Search & Filter */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative w-full sm:w-64">
           <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
           <input
             type="text"
-            placeholder="Buscar por nombre, RUT o rol..."
+            placeholder="Buscar socio..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white"
+            className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200/90 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-slate-400"
           />
         </div>
 
-        {/* Filter Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto text-xs">
+        <div className="flex items-center gap-1 text-xs overflow-x-auto">
           {['Todos', 'Activo', 'Moroso', 'Exento'].map((status) => (
             <button
               key={status}
+              type="button"
               onClick={() => setStatusFilter(status)}
-              className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 statusFilter === status
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
@@ -343,197 +321,164 @@ export const MembersList: React.FC<MembersListProps> = ({
         </div>
       </div>
 
-      {/* Clean Minimalist Member Names List */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="p-3 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          <span>Nombre del Socio <span className="text-[11px] text-slate-400 font-normal">(haz clic para desplegar u ocultar datos)</span></span>
-          <span className="tabular-nums font-semibold text-slate-700">{filteredMembers.length} {filteredMembers.length === 1 ? 'socio' : 'socios'}</span>
-        </div>
-
-        <div className="divide-y divide-slate-100">
-          {filteredMembers.length > 0 ? (
-            filteredMembers.map((member) => {
-              const isExpanded = expandedIds.has(member.id);
-              return (
-                <div key={member.id} className="transition-colors">
-                  {/* Name Only Row */}
-                  <button
-                    type="button"
-                    onClick={() => handleToggleExpand(member.id)}
-                    className={`w-full text-left px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 transition-colors cursor-pointer select-none ${
-                      isExpanded ? 'bg-slate-50/80' : 'bg-white'
+      {/* Names-Only Expandable List */}
+      <div className="bg-white rounded-xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
+        {filteredMembers.length > 0 ? (
+          filteredMembers.map((member) => {
+            const isExpanded = expandedIds.has(member.id);
+            return (
+              <div key={member.id}>
+                <button
+                  type="button"
+                  onClick={() => handleToggleExpand(member.id)}
+                  className="w-full text-left px-4 py-3.5 flex items-center justify-between hover:bg-slate-50/80 transition-colors cursor-pointer select-none"
+                >
+                  <span className="font-medium text-slate-900 text-sm">{member.name}</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 transition-transform duration-150 ${
+                      isExpanded ? 'rotate-180 text-slate-700' : ''
                     }`}
-                  >
-                    <span className="font-semibold text-slate-900 text-sm tracking-tight">{member.name}</span>
-                    <div className="flex items-center space-x-2 text-slate-400">
-                      <span className="text-[11px] font-medium hidden sm:inline">
-                        {isExpanded ? 'Ocultar datos' : 'Ver datos'}
-                      </span>
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-200 ${
-                          isExpanded ? 'rotate-180 text-slate-700' : 'text-slate-400'
-                        }`}
-                      />
-                    </div>
-                  </button>
+                  />
+                </button>
 
-                  {/* Expanded Details - Only Shown When Clicking the Name */}
-                  {isExpanded && (
-                    <div className="px-4 pb-4 pt-2 bg-slate-50/50 border-t border-slate-100 animate-in fade-in duration-150">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 text-xs mb-3.5">
-                        
-                        <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">RUT</span>
-                          <span className="font-mono font-medium text-slate-800">{member.rut || 'No registrado'}</span>
-                        </div>
-
-                        <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Rol en Obra</span>
-                          <span className="font-medium text-slate-800">{member.troupeRole || 'Actor/Actriz'}</span>
-                        </div>
-
-                        <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Estado del Socio</span>
-                          <div>{getStatusBadge(member.memberStatus)}</div>
-                        </div>
-
-                        <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Teléfono / WhatsApp</span>
-                          {member.phone ? (
-                            <a
-                              href={`https://wa.me/${member.phone.replace(/[^\d+]/g, '')}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-emerald-700 hover:text-emerald-800 font-medium inline-flex items-center space-x-1"
-                            >
-                              <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
-                              <span>{member.phone}</span>
-                            </a>
-                          ) : (
-                            <span className="text-slate-400">Sin teléfono</span>
-                          )}
-                        </div>
-
-                        <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Correo Electrónico</span>
-                          {member.email ? (
-                            <a
-                              href={`mailto:${member.email}`}
-                              className="text-slate-700 hover:text-indigo-600 truncate block font-medium flex items-center space-x-1"
-                            >
-                              <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                              <span className="truncate">{member.email}</span>
-                            </a>
-                          ) : (
-                            <span className="text-slate-400">Sin correo</span>
-                          )}
-                        </div>
-
-                        <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Cuota Mensual</span>
-                          <span className="font-bold text-slate-900 tabular-nums">{formatCLP(member.customQuota)}</span>
-                        </div>
-
-                        {member.userRole && member.userRole !== 'Socio' && (
-                          <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Rol de Sistema</span>
-                            <span className="font-semibold text-indigo-700">{member.userRole}</span>
-                          </div>
-                        )}
-
-                        {member.joinDate && (
-                          <div className="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Fecha de Ingreso</span>
-                            <span className="text-slate-700">{member.joinDate}</span>
-                          </div>
-                        )}
-
-                        {member.notes && (
-                          <div className="bg-white p-2.5 rounded-lg border border-slate-200/80 sm:col-span-2 md:col-span-3">
-                            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Notas</span>
-                            <p className="text-slate-600">{member.notes}</p>
-                          </div>
-                        )}
-
+                {isExpanded && (
+                  <div className="px-4 pb-4 pt-2 border-t border-slate-100 bg-slate-50/40 text-xs">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 py-2">
+                      <div>
+                        <span className="text-slate-400 block">RUT</span>
+                        <span className="font-mono text-slate-800 tabular-nums">{member.rut || '—'}</span>
                       </div>
 
-                      {/* Actions: Edit & Delete */}
-                      <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-200/70">
+                      <div>
+                        <span className="text-slate-400 block">Rol</span>
+                        <span className="text-slate-800">{member.troupeRole || 'Actor/Actriz'}</span>
+                      </div>
+
+                      <div>
+                        <span className="text-slate-400 block">Estado</span>
+                        {getStatusText(member.memberStatus)}
+                      </div>
+
+                      <div>
+                        <span className="text-slate-400 block">Teléfono</span>
+                        {member.phone ? (
+                          <a
+                            href={`https://wa.me/${member.phone.replace(/[^\d+]/g, '')}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-700 hover:underline inline-flex items-center gap-1"
+                          >
+                            <Phone className="w-3 h-3 shrink-0" />
+                            <span>{member.phone}</span>
+                          </a>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </div>
+
+                      <div>
+                        <span className="text-slate-400 block">Correo</span>
+                        {member.email ? (
+                          <a
+                            href={`mailto:${member.email}`}
+                            className="text-slate-700 hover:underline inline-flex items-center gap-1 max-w-full truncate"
+                          >
+                            <Mail className="w-3 h-3 shrink-0 text-slate-400" />
+                            <span className="truncate">{member.email}</span>
+                          </a>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </div>
+
+                      <div>
+                        <span className="text-slate-400 block">Cuota mensual</span>
+                        <span className="font-semibold text-slate-900 tabular-nums">{formatCLP(member.customQuota)}</span>
+                      </div>
+
+                      {member.notes && (
+                        <div className="col-span-2 sm:col-span-3">
+                          <span className="text-slate-400 block">Notas</span>
+                          <span className="text-slate-600">{member.notes}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 pt-2.5 mt-1 border-t border-slate-200/60">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(member)}
+                        className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 cursor-pointer py-1 px-2 rounded hover:bg-slate-100"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Editar</span>
+                      </button>
+
+                      {currentUserRole === 'Admin' && (
                         <button
                           type="button"
-                          onClick={() => openEditModal(member)}
-                          className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg font-semibold text-xs flex items-center space-x-1.5 transition-colors cursor-pointer"
+                          onClick={() => setMemberToDelete(member)}
+                          className="text-xs font-medium text-rose-600 hover:text-rose-700 inline-flex items-center gap-1 cursor-pointer py-1 px-2 rounded hover:bg-rose-50"
                         >
-                          <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Editar Socio</span>
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Eliminar</span>
                         </button>
-
-                        {currentUserRole === 'Admin' && (
-                          <button
-                            type="button"
-                            onClick={() => setMemberToDelete(member)}
-                            className="px-3 py-1.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-lg font-semibold text-xs flex items-center space-x-1.5 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Eliminar</span>
-                          </button>
-                        )}
-                      </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })
-          ) : (
-            <div className="text-center py-12 text-slate-400 text-xs">
-              No se encontraron socios con los filtros actuales.
-            </div>
-          )}
-        </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        ) : (
+          <div className="text-center py-12 text-slate-400 text-xs">
+            No hay socios que coincidan con la búsqueda.
+          </div>
+        )}
       </div>
 
       {/* Modal: New / Edit Member */}
       {memberModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 relative animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-lg border border-slate-200 relative">
             <button
+              type="button"
               onClick={() => setMemberModalOpen(false)}
-              className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              className="absolute top-4 right-4 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <h3 className="text-base font-bold text-slate-900 mb-4">
-              {editingMember ? 'Editar Socio' : 'Nuevo Socio'}
+            <h3 className="text-base font-semibold text-slate-900 mb-4">
+              {editingMember ? 'Editar socio' : 'Nuevo socio'}
             </h3>
 
-            {/* Draft Notice */}
             {hasDraft && !editingMember && (
-              <div className="mb-3 bg-amber-50 border border-amber-200 p-2.5 rounded-lg flex items-center justify-between text-xs text-amber-900">
-                <span>Borrador no guardado disponible.</span>
-                <div className="space-x-2">
-                  <button type="button" onClick={applyDraft} className="font-bold underline">Restaurar</button>
-                  <button type="button" onClick={() => { clearFormDraft(); setHasDraft(false); }} className="text-slate-400">Descartar</button>
+              <div className="mb-3 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg flex items-center justify-between text-xs text-amber-900">
+                <span>Borrador guardado</span>
+                <div className="flex gap-3">
+                  <button type="button" onClick={applyDraft} className="font-semibold underline cursor-pointer">Restaurar</button>
+                  <button type="button" onClick={() => { clearFormDraft(); setHasDraft(false); }} className="text-slate-500 cursor-pointer">Descartar</button>
                 </div>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Nombre Completo *</label>
+                <label className="block font-medium text-slate-700 mb-1">Nombre completo *</label>
                 <input
                   type="text"
                   required
                   placeholder="Ej: Valentina Henríquez"
                   value={name}
                   onChange={(e) => { setName(e.target.value); handleFieldChange('name', e.target.value); }}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-slate-400 focus:bg-white"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">RUT *</label>
+                  <label className="block font-medium text-slate-700 mb-1">RUT *</label>
                   <input
                     type="text"
                     required
@@ -544,12 +489,12 @@ export const MembersList: React.FC<MembersListProps> = ({
                       setRut(formatted);
                       handleFieldChange('rut', formatted);
                     }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs text-slate-900 focus:outline-none focus:border-slate-400 focus:bg-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Rol en Compañía</label>
+                  <label className="block font-medium text-slate-700 mb-1">Rol</label>
                   <select
                     value={troupeRole}
                     onChange={(e) => {
@@ -557,7 +502,7 @@ export const MembersList: React.FC<MembersListProps> = ({
                       setTroupeRole(r);
                       handleFieldChange('troupeRole', r);
                     }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white cursor-pointer"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-slate-400 focus:bg-white cursor-pointer"
                   >
                     <option value="Actor/Actriz">Actor/Actriz</option>
                     <option value="Director/a">Director/a</option>
@@ -572,18 +517,18 @@ export const MembersList: React.FC<MembersListProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Teléfono WhatsApp</label>
+                  <label className="block font-medium text-slate-700 mb-1">Teléfono WhatsApp</label>
                   <input
                     type="tel"
                     placeholder="+56 9 1234 5678"
                     value={phone}
                     onChange={(e) => { setPhone(e.target.value); handleFieldChange('phone', e.target.value); }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-slate-400 focus:bg-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Cuota Mensual ($CLP)</label>
+                  <label className="block font-medium text-slate-700 mb-1">Cuota mensual ($ CLP)</label>
                   <input
                     type="number"
                     step="1000"
@@ -594,25 +539,25 @@ export const MembersList: React.FC<MembersListProps> = ({
                       setCustomQuota(val);
                       handleFieldChange('customQuota', val);
                     }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs text-slate-900 focus:outline-none focus:border-slate-400 focus:bg-white"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Correo Electrónico (Opcional)</label>
+                <label className="block font-medium text-slate-700 mb-1">Correo electrónico</label>
                 <input
                   type="email"
                   placeholder="ejemplo@correo.cl"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); handleFieldChange('email', e.target.value); }}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-slate-400 focus:bg-white"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Estado</label>
+                  <label className="block font-medium text-slate-700 mb-1">Estado</label>
                   <select
                     value={memberStatus}
                     onChange={(e) => {
@@ -620,7 +565,7 @@ export const MembersList: React.FC<MembersListProps> = ({
                       setMemberStatus(s);
                       handleFieldChange('memberStatus', s);
                     }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white cursor-pointer"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-slate-400 focus:bg-white cursor-pointer"
                   >
                     <option value="Activo">Activo</option>
                     <option value="Moroso">Moroso</option>
@@ -631,18 +576,18 @@ export const MembersList: React.FC<MembersListProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Nota o Observación</label>
+                  <label className="block font-medium text-slate-700 mb-1">Notas</label>
                   <input
                     type="text"
-                    placeholder="Ej: Ensaya los martes"
+                    placeholder="Opcional"
                     value={notes}
                     onChange={(e) => { setNotes(e.target.value); handleFieldChange('notes', e.target.value); }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-slate-400 focus:bg-white"
                   />
                 </div>
               </div>
 
-              <div className="pt-3 flex items-center justify-end space-x-2">
+              <div className="pt-3 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setMemberModalOpen(false)}
@@ -653,9 +598,9 @@ export const MembersList: React.FC<MembersListProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isSubmitting ? 'Guardando...' : (editingMember ? 'Actualizar Socio' : 'Guardar Socio')}
+                  {isSubmitting ? 'Guardando...' : (editingMember ? 'Actualizar' : 'Guardar')}
                 </button>
               </div>
             </form>
@@ -665,13 +610,13 @@ export const MembersList: React.FC<MembersListProps> = ({
 
       {/* Delete Confirmation Modal */}
       {memberToDelete && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200">
-            <h3 className="text-sm font-bold text-slate-900 mb-2">¿Eliminar socio?</h3>
+        <div className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-5 shadow-lg border border-slate-200">
+            <h3 className="text-sm font-semibold text-slate-900 mb-2">¿Eliminar socio?</h3>
             <p className="text-xs text-slate-600 mb-4">
-              Se eliminará a <strong>{memberToDelete.name}</strong> del padrón activo. Podrás restaurarlo en cualquier momento desde la Bóveda de Recuperación.
+              Se eliminará a <strong>{memberToDelete.name}</strong> y sus cuotas asociadas.
             </p>
-            <div className="flex items-center justify-end space-x-2">
+            <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setMemberToDelete(null)}
@@ -683,7 +628,7 @@ export const MembersList: React.FC<MembersListProps> = ({
                 type="button"
                 onClick={() => handleConfirmDelete(true)}
                 disabled={isDeleting}
-                className="px-3.5 py-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg cursor-pointer disabled:opacity-50"
               >
                 {isDeleting ? 'Eliminando...' : 'Eliminar'}
               </button>
